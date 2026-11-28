@@ -221,7 +221,8 @@ async function connectToRenderer(debugPort, child) {
       returnByValue: true,
     });
     if (response.exceptionDetails) {
-      throw new Error(response.exceptionDetails.text);
+      const { exception, text } = response.exceptionDetails;
+      throw new Error(exception?.description || text);
     }
     return response.result.value;
   }
@@ -269,8 +270,31 @@ async function writeStoreFixtures(client, snippetKey, snippetValue) {
   assert.deepEqual(result.snippetValues, { [snippetKey]: snippetValue });
 }
 
+/** Confirms clip history persists after relaunch. */
+async function verifyHistoryPersistence(client, child, firstClip, secondClip) {
+  const history = await waitFor(
+    async () => {
+      const currentHistory = await readHistory(client);
+      return currentHistory.length >= 2 ? currentHistory : null;
+    },
+    'clipboard history to persist after relaunch',
+    child,
+  );
+
+  assert.deepEqual(
+    history.slice(0, 2).map((clip) => clip.content),
+    [firstClip, secondClip],
+    'history order should survive a packaged-app restart',
+  );
+}
+
 /** Confirms store values persist and remain isolated after relaunch. */
-async function verifyStorePersistence(client, child, snippetKey, snippetValue) {
+async function verifySnippetsPersistence(
+  client,
+  child,
+  snippetKey,
+  snippetValue,
+) {
   const result = await waitFor(
     async () => {
       const persisted = await client.evaluate(`(async () => {
@@ -370,49 +394,139 @@ async function dispatchKeyWithModifier(client, key) {
   }
 }
 
+/** Blurs the search input, which otherwise swallows keyboard shortcuts. */
+async function blurSearch(client, child) {
+  await dispatchSingleKey(client, 'Escape');
+  await waitFor(
+    () =>
+      client.evaluate(
+        'document.getElementById("search-input") !== document.activeElement',
+      ),
+    'search input to blur',
+    child,
+  );
+}
+
+/** Adds clips and selects one; returns the clips for verification after relaunch. */
+async function setupHistory(client, child) {
+  const firstClip = `packaged-smoke-older-${process.pid}`;
+  const secondClip = `packaged-smoke-newer-${process.pid}`;
+
+  // Clip shortcuts are registered by ClipHistoryList, which only mounts on this route.
+  await waitFor(
+    () =>
+      client.evaluate(`(() => {
+        const link = document.querySelector('nav a[href="/clipboard-history"]');
+        link?.click();
+        return Boolean(link);
+      })()`),
+    'clipboard history nav link',
+    child,
+  );
+  await waitFor(
+    () =>
+      client.evaluate('Boolean(document.querySelector(".clip-history-list"))'),
+    'clipboard history page',
+    child,
+  );
+
+  for (const content of [firstClip, secondClip]) {
+    await client.evaluate(
+      `window.electron.ipcRenderer.sendMessage("add-to-clipboard", ${JSON.stringify(content)}); true`,
+    );
+    await waitForClip(client, child, content);
+  }
+
+  let history = await readHistory(client);
+  assert.deepEqual(
+    history.slice(0, 2).map((clip) => clip.content),
+    [secondClip, firstClip],
+    'new clipboard contents should be stored newest-first',
+  );
+
+  await blurSearch(client, child);
+
+  // Select a clip with CmdOrCtrl+2
+  await dispatchNumberWithModifier(client, 2);
+  await waitFor(
+    async () => {
+      const currentHistory = await readHistory(client);
+      return currentHistory[0]?.content === firstClip ? currentHistory : null;
+    },
+    'numbered shortcut to select the second clip',
+    child,
+  );
+
+  return { firstClip, secondClip };
+}
+
+/** Writes snippet fixtures; returns them for verification after relaunch. */
+async function setupSnippets(client) {
+  const snippetKey = `packaged-smoke-snippet-${process.pid}`;
+  const snippetValue = `packaged-smoke-snippet-value-${process.pid}`;
+
+  await writeStoreFixtures(client, snippetKey, snippetValue);
+
+  return { snippetKey, snippetValue };
+}
+
+/** Selects the persisted snippet by shortcut, then checks store persistence. */
+async function verifySnippets(client, child, { snippetKey, snippetValue }) {
+  // The app opens on the snippets page.
+  await waitFor(
+    () =>
+      client.evaluate(
+        `document.querySelector(".snippet-list")?.textContent.includes(${JSON.stringify(snippetValue)})`,
+      ),
+    'persisted snippet to render in the snippet list',
+    child,
+  );
+
+  await blurSearch(client, child);
+
+  // The fixture is the only snippet, so it's item 1. Selecting it writes it
+  // to the clipboard, and the history poller then stores it.
+  await dispatchNumberWithModifier(client, 1);
+  await waitForClip(client, child, snippetValue);
+
+  await verifySnippetsPersistence(client, child, snippetKey, snippetValue);
+}
+
+/** Closes the CDP socket and stops the app. */
+async function closeApp(app) {
+  if (!app) return;
+  app.client?.socket.close();
+  await stopApp(app.child);
+}
+
+/** Launches the app and connects to its renderer. */
+async function openApp(executable) {
+  const port = await getFreePort();
+  const app = { child: launchApp(executable, port), client: null };
+  try {
+    app.client = await connectToRenderer(port, app.child);
+  } catch (error) {
+    await closeApp(app);
+    throw error;
+  }
+  return app;
+}
+
 /** Builds, exercises, and restarts the packaged app against one temporary profile. */
 async function main() {
   const executable = findExecutable();
-  const debugPort = await getFreePort();
-  const firstClip = `packaged-smoke-older-${process.pid}`;
-  const secondClip = `packaged-smoke-newer-${process.pid}`;
-  const snippetKey = `packaged-smoke-${process.pid}`;
-  const snippetValue = `snippet-value-${process.pid}`;
-  let child;
-  let client;
+  let app;
 
   try {
-    child = launchApp(executable, debugPort);
-    client = await connectToRenderer(debugPort, child);
+    // First launch: exercise startup behavior and write fixtures.
+    app = await openApp(executable);
+    let { child, client } = app;
 
     assert.equal(
       await client.evaluate(
         'window.electron.ipcRenderer.invoke("health-check")',
       ),
       'ok',
-    );
-    await writeStoreFixtures(client, snippetKey, snippetValue);
-    await waitFor(
-      () =>
-        client.evaluate(
-          'Boolean(document.querySelector(".clip-history-list"))',
-        ),
-      'clipboard history view',
-      child,
-    );
-
-    for (const content of [firstClip, secondClip]) {
-      await client.evaluate(
-        `window.electron.ipcRenderer.sendMessage("add-to-clipboard", ${JSON.stringify(content)}); true`,
-      );
-      await waitForClip(client, child, content);
-    }
-
-    let history = await readHistory(client);
-    assert.deepEqual(
-      history.slice(0, 2).map((clip) => clip.content),
-      [secondClip, firstClip],
-      'new clipboard contents should be stored newest-first',
     );
 
     // Check startup search input focus
@@ -436,17 +550,6 @@ async function main() {
       child,
     );
 
-    // Select a clip with CmdOrCtrl+2
-    await dispatchNumberWithModifier(client, 2);
-    await waitFor(
-      async () => {
-        const currentHistory = await readHistory(client);
-        return currentHistory[0]?.content === firstClip ? currentHistory : null;
-      },
-      'numbered shortcut to select the second clip',
-      child,
-    );
-
     // Focus search input with CmdOrCtrl+f
     await dispatchKeyWithModifier(client, 'f');
     await waitFor(
@@ -458,46 +561,41 @@ async function main() {
       child,
     );
 
+    const historyFixtures = await setupHistory(client, child);
+    const snippetFixtures = await setupSnippets(client);
+
     assert.deepEqual(
       client.exceptions,
       [],
       'renderer should not throw during packaged use',
     );
-    client.socket.close();
-    client = null;
-    await stopApp(child);
-    child = null;
+    await closeApp(app);
+    app = null;
 
-    const restartedPort = await getFreePort();
-    child = launchApp(executable, restartedPort);
-    client = await connectToRenderer(restartedPort, child);
-    await verifyStorePersistence(client, child, snippetKey, snippetValue);
-    history = await waitFor(
-      async () => {
-        const currentHistory = await readHistory(client);
-        return currentHistory.length >= 2 ? currentHistory : null;
-      },
-      'clipboard history to persist after relaunch',
+    // Relaunch against the same profile and verify everything persisted.
+    app = await openApp(executable);
+    ({ child, client } = app);
+
+    await verifyHistoryPersistence(
+      client,
       child,
+      historyFixtures.firstClip,
+      historyFixtures.secondClip,
     );
+    await verifySnippets(client, child, snippetFixtures);
 
-    assert.deepEqual(
-      history.slice(0, 2).map((clip) => clip.content),
-      [firstClip, secondClip],
-      'history order should survive a packaged-app restart',
-    );
     assert.deepEqual(
       client.exceptions,
       [],
       'restarted renderer should not throw',
     );
+
     console.log(
       'Packaged app smoke test passed: IPC, store isolation and persistence, shortcuts, and history persistence.',
     );
   } finally {
-    client?.socket.close();
-    await stopApp(child);
-    cleanupProfile(profileRoot);
+    await closeApp(app);
+    await cleanupProfile(profileRoot);
   }
 }
 

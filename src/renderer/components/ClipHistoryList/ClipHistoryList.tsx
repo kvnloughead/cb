@@ -31,15 +31,15 @@ export default function ClipHistoryList() {
   }
 
   useShortcut({
-    selectClip1: () => selectClipByNumber(0),
-    selectClip2: () => selectClipByNumber(1),
-    selectClip3: () => selectClipByNumber(2),
-    selectClip4: () => selectClipByNumber(3),
-    selectClip5: () => selectClipByNumber(4),
-    selectClip6: () => selectClipByNumber(5),
-    selectClip7: () => selectClipByNumber(6),
-    selectClip8: () => selectClipByNumber(7),
-    selectClip9: () => selectClipByNumber(8),
+    selectItem1: () => selectClipByNumber(0),
+    selectItem2: () => selectClipByNumber(1),
+    selectItem3: () => selectClipByNumber(2),
+    selectItem4: () => selectClipByNumber(3),
+    selectItem5: () => selectClipByNumber(4),
+    selectItem6: () => selectClipByNumber(5),
+    selectItem7: () => selectClipByNumber(6),
+    selectItem8: () => selectClipByNumber(7),
+    selectItem9: () => selectClipByNumber(8),
     previousPage: () => setCurrentPage((page) => Math.max(1, page - 1)),
     nextPage: () => setCurrentPage((page) => page + 1),
   });

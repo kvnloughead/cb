@@ -8,7 +8,11 @@ import {
   type ReactNode,
 } from 'react';
 import { RendererStoreClient } from '../../shared/store-client';
-import { configDefaults, type ConfigOptions } from '../../shared/config';
+import {
+  configDefaults,
+  type Snippets,
+  type ConfigOptions,
+} from '../../shared/config';
 
 interface GenericContextType<T extends Record<string, any>> {
   data: T;
@@ -121,4 +125,10 @@ const [ConfigProvider, useConfig] = createStoreContext<ConfigOptions>(
   'Config',
 );
 
-export { ConfigProvider, useConfig };
+const [SnippetsProvider, useSnippets] = createStoreContext<Snippets>(
+  () => window.electron.snippetsStoreClient,
+  {},
+  'Snippets',
+);
+
+export { ConfigProvider, useConfig, SnippetsProvider, useSnippets };

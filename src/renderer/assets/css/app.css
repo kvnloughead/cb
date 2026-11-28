@@ -14,6 +14,8 @@
     -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial,
     sans-serif;
   --color-white: #fff;
+
+  --link-hover-color: #1a1a1a80;
 }
 
 :root[data-theme='dark'] {
@@ -27,6 +29,8 @@
 
   --main-text-color: #f4f4f4;
   --color-white: #f4f4f4;
+
+  --link-hover-color: #f4f4f480;
 }
 
 .app {
@@ -54,6 +58,14 @@
 
 .app .error-msg {
   text-align: center;
+}
+
+.app .search-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 28px;
+  width: 100%;
+  padding-bottom: 30px;
 }
 
 .app button:focus,

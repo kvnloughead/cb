@@ -1,0 +1,33 @@
+.snippet-list {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  gap: 12px;
+
+  /* Subtract height of header and pagination controls */
+  height: calc(100dvh - 200px);
+  position: relative;
+}
+
+.snippet-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  width: 100%;
+  position: relative;
+
+  .key {
+    z-index: 1;
+    max-width: 20%;
+  }
+
+  .value {
+    z-index: 1;
+    max-width: 70%;
+  }
+}
+
+.snippet-list .select-clip-btn {
+  position: absolute;
+  inset: 0;
+}

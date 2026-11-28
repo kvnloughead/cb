@@ -1,6 +1,7 @@
 import { useEffect, useState, useContext } from 'react';
 import ClipHistoryList from '../components/ClipHistoryList/ClipHistoryList';
 import ClipHistoryContext from '../contexts/ClipHistoryContext';
+import Search from '../components/Search/Search';
 
 function isValidClip(clip: unknown): clip is Clip {
   if (typeof clip !== 'object' || clip === null) return false;
@@ -10,7 +11,7 @@ function isValidClip(clip: unknown): clip is Clip {
 
 export default function ClipHistoryPage() {
   const [loadError, setLoadError] = useState<string>('');
-  const { setClips } = useContext(ClipHistoryContext);
+  const { setClips, setFilterQuery } = useContext(ClipHistoryContext);
 
   useEffect(() => {
     const loadHistory = async () => {
@@ -42,6 +43,9 @@ export default function ClipHistoryPage() {
 
   return (
     <>
+      <div className="search-row">
+        <Search onChange={setFilterQuery} />
+      </div>
       {loadError ? (
         <p role="alert" className="error-msg">
           {loadError}

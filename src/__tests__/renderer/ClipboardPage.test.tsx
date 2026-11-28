@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { ShortcutProvider } from '../../renderer/contexts/ShortcutContext';
 import { ConfigProvider } from '../../renderer/contexts/StoreContext';
 import ClipHistoryPage from '../../renderer/pages/ClipHistoryPage';
@@ -20,11 +21,16 @@ let consoleError: jest.SpyInstance;
 
 function renderClipboardPage() {
   return render(
-    <ConfigProvider>
-      <ShortcutProvider>
-        <MainLayout header={<Header />} main={<ClipHistoryPage />} />
-      </ShortcutProvider>
-    </ConfigProvider>,
+    <MemoryRouter initialEntries={['/clipboard-history']}>
+      <ConfigProvider>
+        <ShortcutProvider>
+          <MainLayout
+            header={<Header title="History" />}
+            main={<ClipHistoryPage />}
+          />
+        </ShortcutProvider>
+      </ConfigProvider>
+    </MemoryRouter>,
   );
 }
 
@@ -59,10 +65,14 @@ describe('ClipHistoryPage', () => {
     renderClipboardPage();
     await screen.findByText('first test clip');
 
-    const header = document.querySelector('header');
-    const searchInput = header?.querySelector('input#search-input');
-    expect(header).toBeInTheDocument();
-    expect(searchInput).toBeInTheDocument();
+    expect(screen.getByRole('banner')).toBeInTheDocument();
+  });
+
+  it('renders the search input inside ClipboardHistoryPage', async () => {
+    renderClipboardPage();
+    await screen.findByText('first test clip');
+
+    expect(screen.getByRole('searchbox')).toBeInTheDocument();
   });
 
   it('renders ClipHistoryList inside ClipboardHistoryPage', async () => {

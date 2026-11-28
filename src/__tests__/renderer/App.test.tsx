@@ -1,16 +1,20 @@
 import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+
 import App from '../../renderer/App';
 import { ConfigProvider } from '../../renderer/contexts/StoreContext';
 import { ShortcutProvider } from '../../renderer/contexts/ShortcutContext';
 
 const invoke = jest.fn();
 
-function renderApp() {
+function renderApp(historyEntries: string[]) {
   render(
     <ShortcutProvider>
       <ConfigProvider>
-        <App />
+        <MemoryRouter initialEntries={historyEntries}>
+          <App />
+        </MemoryRouter>
       </ConfigProvider>
     </ShortcutProvider>,
   );
@@ -18,6 +22,8 @@ function renderApp() {
 
 describe('App', () => {
   beforeEach(() => {
+    window.history.pushState({}, '', '/');
+
     invoke.mockResolvedValue([]);
     Object.defineProperty(window, 'electron', {
       configurable: true,
@@ -48,17 +54,20 @@ describe('App', () => {
   });
 
   it('renders the app and its main heading', async () => {
+    renderApp(['/clipboard-history']);
     invoke.mockResolvedValue([{ id: 1, content: 'app test clip' }]);
-    renderApp();
 
     expect(
       await screen.findByRole('heading', { name: 'cb' }),
-    ).toHaveTextContent('Clipboard History');
+    ).toHaveTextContent('History');
     expect(await screen.findByText('app test clip')).toBeInTheDocument();
   });
 
   it('initially focuses on the search input', async () => {
-    renderApp();
+    renderApp(['/']);
+    expect(await screen.findByRole('searchbox')).toHaveFocus();
+
+    renderApp(['clipboard-history']);
     expect(await screen.findByRole('searchbox')).toHaveFocus();
   });
 });

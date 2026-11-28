@@ -2,14 +2,25 @@
   padding-bottom: 24px;
   width: 100%;
   display: flex;
-  flex-direction: column;
   align-items: center;
   gap: 20px;
+}
 
-  .row {
-    display: flex;
-    justify-content: space-between;
-    gap: 28px;
-    width: 100%;
+.header nav {
+  display: flex;
+  gap: 20px;
+
+  a {
+    text-decoration: none;
+    color: var(--main-text-color);
+
+    &:hover {
+      color: var(--link-hover-color);
+    }
+  }
+
+  a.active {
+    border-bottom: var(--main-text-color) solid 1px;
+    pointer-events: none;
   }
 }

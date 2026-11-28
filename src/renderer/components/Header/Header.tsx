@@ -1,19 +1,21 @@
-import { useContext } from 'react';
-import Search from '../Search/Search';
-import ClipHistoryContext from '../../contexts/ClipHistoryContext';
-import './Header.css';
+import { NavLink } from 'react-router-dom';
+
 import CommandPalette from '../CommandPalette/CommandPalette';
+import './Header.css';
 
-export default function Header() {
-  const { setFilterQuery } = useContext(ClipHistoryContext);
+type PropType = {
+  title: string;
+};
 
+export default function Header({ title }: PropType) {
   return (
     <header className="header">
+      <h1 aria-label="cb">{title}</h1>
       <CommandPalette />
-      <div className="row">
-        <h1 aria-label="cb">Clipboard History</h1>
-        <Search onChange={setFilterQuery} />
-      </div>
+      <nav>
+        <NavLink to="/">Snippets</NavLink>
+        <NavLink to="/clipboard-history">History</NavLink>
+      </nav>
     </header>
   );
 }

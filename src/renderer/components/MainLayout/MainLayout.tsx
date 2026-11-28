@@ -20,7 +20,7 @@ interface MainLayoutProps {
  * ```tsx
  * function App() {
  *   return (
- *     <MainLayout header={<Header />} main={<ClipHistoryPage />} />
+ *     <MainLayout header={<Header title="History" />} main={<ClipHistoryPage />} />
  *   );
  * }
  * ```
