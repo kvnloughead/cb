@@ -61,11 +61,13 @@ describe('ClipHistoryPage', () => {
     consoleError.mockRestore();
   });
 
-  it('renders the header inside ClipboardHistoryPage', async () => {
+  it('renders the header and the h1', async () => {
     renderClipboardPage();
     await screen.findByText('first test clip');
 
     expect(screen.getByRole('banner')).toBeInTheDocument();
+    const h1 = screen.getByRole('heading', { level: 1 });
+    expect(h1.textContent).toBe('History');
   });
 
   it('renders the search input inside ClipboardHistoryPage', async () => {
