@@ -65,19 +65,17 @@ export default function SnippetsList() {
           <li key={k}>
             <p className="truncate-line key">{k}</p>
             <p className="truncate-line value">{v}</p>
-            <>
-              {i + 1 < 10 && (
-                <p className="text">
-                  {isMac ? '⌘' : '⌃'}&nbsp;{i + 1}
-                </p>
-              )}
-              <button
-                type="button"
-                className="select-snippet-btn"
-                aria-label={`select snippet ${i + 1}`}
-                onClick={() => selectSnippetByNumber(i)}
-              ></button>
-            </>
+            {i + 1 < 10 && (
+              <p className="text">
+                {isMac ? '⌘' : '⌃'}&nbsp;{i + 1}
+              </p>
+            )}
+            <button
+              type="button"
+              className="select-snippet-btn"
+              aria-label={`select snippet ${i + 1}`}
+              onClick={() => addToClipboard(v)}
+            ></button>
           </li>
         ))
       }

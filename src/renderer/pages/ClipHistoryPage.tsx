@@ -26,7 +26,7 @@ export default function ClipHistoryPage() {
     };
 
     void loadHistory();
-  }, []);
+  }, [setClips]);
 
   useEffect(() => {
     return window.electron.ipcRenderer.on(
@@ -39,7 +39,7 @@ export default function ClipHistoryPage() {
         ]);
       },
     );
-  }, []);
+  }, [setClips]);
 
   return (
     <>
