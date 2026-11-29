@@ -59,19 +59,19 @@ export default function ClipHistoryList() {
           <li key={clip.id}>
             <p className="truncate-line text">{clip.content}</p>
 
-            {i + 1 < 10 && (
-              <>
+            <>
+              {i + 1 < 10 && (
                 <p className="text">
                   {isMac ? '⌘' : '⌃'}&nbsp;{i + 1}
                 </p>
-                <button
-                  type="button"
-                  className="select-clip-btn"
-                  aria-label={`select clip ${i + 1}`}
-                  onClick={() => addToClipboard(clip.content)}
-                ></button>
-              </>
-            )}
+              )}
+              <button
+                type="button"
+                className="select-clip-btn"
+                aria-label={`select clip ${i + 1}`}
+                onClick={() => addToClipboard(clip.content)}
+              ></button>
+            </>
           </li>
         ))
       }

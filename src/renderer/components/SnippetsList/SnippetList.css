@@ -10,24 +10,34 @@
 }
 
 .snippet-list li {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 20% 1fr 10%;
+  /* justify-content: space-between; */
   gap: 20px;
   width: 100%;
   position: relative;
 
   .key {
     z-index: 1;
-    max-width: 20%;
   }
 
   .value {
     z-index: 1;
-    max-width: 70%;
+  }
+
+  .text {
+    text-align: right;
   }
 }
 
-.snippet-list .select-clip-btn {
+.snippet-list .select-snippet-btn {
   position: absolute;
   inset: 0;
+  z-index: 1;
+  outline: 2px solid transparent;
+
+  &:hover {
+    outline: 2px solid var(--focus-color);
+    transition: 0.1s;
+  }
 }

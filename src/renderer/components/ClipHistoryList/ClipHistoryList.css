@@ -25,4 +25,11 @@
 .clip-history-list .select-clip-btn {
   position: absolute;
   inset: 0;
+  z-index: 1;
+  outline: 2px solid transparent;
+
+  &:hover {
+    outline: 2px solid var(--focus-color);
+    transition: 0.1s;
+  }
 }

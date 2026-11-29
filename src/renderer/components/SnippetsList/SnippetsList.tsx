@@ -28,7 +28,7 @@ export default function SnippetsList() {
   }
 
   function selectSnippetByNumber(num: number) {
-    if (!Number.isInteger(num) || num < 0 || num > 8) return;
+    if (!Number.isInteger(num) || num < 0) return;
 
     const entry = currentItemsRef.current[num];
     if (!entry) return;
@@ -65,19 +65,19 @@ export default function SnippetsList() {
           <li key={k}>
             <p className="truncate-line key">{k}</p>
             <p className="truncate-line value">{v}</p>
-            {i + 1 < 10 && (
-              <>
+            <>
+              {i + 1 < 10 && (
                 <p className="text">
                   {isMac ? '⌘' : '⌃'}&nbsp;{i + 1}
                 </p>
-                <button
-                  type="button"
-                  className="select-snippet-btn"
-                  aria-label={`select snippet ${i + 1}`}
-                  onClick={() => selectSnippetByNumber(i + 1)}
-                ></button>
-              </>
-            )}
+              )}
+              <button
+                type="button"
+                className="select-snippet-btn"
+                aria-label={`select snippet ${i + 1}`}
+                onClick={() => selectSnippetByNumber(i)}
+              ></button>
+            </>
           </li>
         ))
       }

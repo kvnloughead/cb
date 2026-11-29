@@ -167,18 +167,29 @@ describe('ClipHistoryPage', () => {
     );
   });
 
-  it('adds numbered buttons for only the first 9 items', async () => {
+  it('adds selection buttons for all items', async () => {
     renderClipboardPage();
     await screen.findByRole('button', { name: 'select clip 1' });
 
-    for (let i = 1; i <= 9; i++) {
+    for (let i = 1; i <= 10; i++) {
       expect(
         screen.getByRole('button', { name: `select clip ${i}` }),
       ).toBeInTheDocument();
     }
+  });
+
+  it('only shows the keyboard shortcut for the first 9 items', async () => {
+    renderClipboardPage();
+
+    const isMac = process.platform === 'darwin';
+    await screen.findByText(`${isMac ? '⌘' : '^'} 1`);
+
+    for (let i = 1; i <= 9; i++) {
+      expect(screen.getByText(`${isMac ? '⌘' : '^'} ${i}`)).toBeInTheDocument();
+    }
 
     expect(
-      screen.queryByRole('button', { name: 'select clip 10' }),
+      screen.queryByText(`${isMac ? '⌘' : '^'} 10`),
     ).not.toBeInTheDocument();
   });
 });
