@@ -8,6 +8,11 @@ const configStoreClient = {
   set: jest.fn(),
 };
 
+const snippetsStoreClient = {
+  getAll: jest.fn(),
+  set: jest.fn(),
+};
+
 function renderCommandPalette() {
   render(
     <AppProviders>
@@ -24,11 +29,14 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = jest.fn();
   configStoreClient.getAll.mockReset().mockResolvedValue({});
   configStoreClient.set.mockReset().mockResolvedValue(undefined);
+  snippetsStoreClient.getAll.mockReset().mockResolvedValue({});
+  snippetsStoreClient.set.mockReset().mockResolvedValue(undefined);
   Object.defineProperty(window, 'electron', {
     configurable: true,
     value: {
       platform: 'darwin',
       configStoreClient,
+      snippetsStoreClient,
     },
   });
 });
@@ -112,6 +120,21 @@ describe('CommandPalette', () => {
     ).toBeVisible();
     expect(screen.queryByText('No results found.')).not.toBeInTheDocument();
   });
+
+  it.each([{ command: 'New snippet' }, { command: 'Update Snippet' }])(
+    'opens the snippet modal when $command is selected',
+    async ({ command }) => {
+      renderCommandPalette();
+
+      fireEvent.click(
+        await screen.findByRole('button', { name: /Open Command Palette/ }),
+      );
+      fireEvent.click(await screen.findByRole('option', { name: command }));
+
+      expect(await screen.findByLabelText('Enter key')).toBeVisible();
+      expect(document.querySelector('.snippet-modal')).toHaveClass('open');
+    },
+  );
 
   it('clears the search after selecting a filtered theme option', async () => {
     renderCommandPalette();
