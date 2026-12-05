@@ -129,14 +129,14 @@ const CommandPalette = () => {
                           className="item"
                           onSelect={window.electron.openConfigFile}
                         >
-                          Open Configuration File
+                          Open configuration file
                         </Command.Item>
 
                         <Command.Item
                           className="item"
                           onSelect={window.electron.openSnippetsFile}
                         >
-                          Open Snippets File
+                          Open snippets file
                         </Command.Item>
 
                         <Command.Item
@@ -158,7 +158,7 @@ const CommandPalette = () => {
                             snippetModal.open({ mode: 'update' });
                           }}
                         >
-                          Update Snippet
+                          Update snippet
                         </Command.Item>
                       </Command.Group>
                     )}
