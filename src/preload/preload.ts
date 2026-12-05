@@ -10,11 +10,16 @@ export type Channels =
   | 'load-clip-history'
   | 'filter-clip-history'
   | 'add-to-clipboard'
+  | 'read-clipboard'
   | 'update-clip-history'
   | 'config-store-get'
   | 'config-store-set'
   | 'change-theme'
-  | 'open-config-file';
+  | 'open-config-file'
+  | 'open-snippets-file'
+  | 'set-snippet'
+  | 'delete-snippet'
+  | 'update-snippet';
 
 const configStoreClient = createStoreClient<ConfigOptions>(
   ipcRenderer,
@@ -30,6 +35,8 @@ const electronHandler = {
   openConfigFile: () => ipcRenderer.invoke('open-config-file'),
   configStoreClient: configStoreClient,
   snippetsStoreClient: snippetsStoreClient,
+  openSnippetsFile: () => ipcRenderer.invoke('open-snippets-file'),
+
   ipcRenderer: {
     invoke(channel: Channels, ...args: unknown[]) {
       return ipcRenderer.invoke(channel, ...args);

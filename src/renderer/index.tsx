@@ -1,9 +1,8 @@
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
-import { ShortcutProvider } from './contexts/ShortcutContext';
-import { ConfigProvider } from './contexts/StoreContext';
 import App from './App';
 import ErrorBoundary from './components/ErrorBoundary/ErrorBoundary';
+import AppProviders from './components/AppProviders/AppProviders';
 
 // Log event handler errors, rejected promises, and IPC call errors.
 window.addEventListener('error', (e) => console.error(e.error));
@@ -14,11 +13,9 @@ const root = createRoot(container);
 root.render(
   <ErrorBoundary>
     <MemoryRouter>
-      <ConfigProvider>
-        <ShortcutProvider>
-          <App />
-        </ShortcutProvider>
-      </ConfigProvider>
+      <AppProviders>
+        <App />
+      </AppProviders>
     </MemoryRouter>
   </ErrorBoundary>,
 );
