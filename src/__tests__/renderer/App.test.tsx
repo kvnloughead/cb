@@ -3,20 +3,17 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 import App from '../../renderer/App';
-import { ConfigProvider } from '../../renderer/contexts/StoreContext';
-import { ShortcutProvider } from '../../renderer/contexts/ShortcutContext';
+import AppProviders from '../../renderer/components/AppProviders/AppProviders';
 
 const invoke = jest.fn();
 
 function renderApp(historyEntries: string[]) {
   render(
-    <ShortcutProvider>
-      <ConfigProvider>
-        <MemoryRouter initialEntries={historyEntries}>
-          <App />
-        </MemoryRouter>
-      </ConfigProvider>
-    </ShortcutProvider>,
+    <AppProviders>
+      <MemoryRouter initialEntries={historyEntries}>
+        <App />
+      </MemoryRouter>
+    </AppProviders>,
   );
 }
 

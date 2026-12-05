@@ -1,11 +1,10 @@
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { ShortcutProvider } from '../../renderer/contexts/ShortcutContext';
-import { ConfigProvider } from '../../renderer/contexts/StoreContext';
 import ClipHistoryPage from '../../renderer/pages/ClipHistoryPage';
 import MainLayout from '../../renderer/components/MainLayout/MainLayout';
 import Header from '../../renderer/components/Header/Header';
+import AppProviders from '../../renderer/components/AppProviders/AppProviders';
 
 const clips: Clip[] = [
   { id: 1, content: 'first test clip' },
@@ -22,14 +21,12 @@ let consoleError: jest.SpyInstance;
 function renderClipboardPage() {
   return render(
     <MemoryRouter initialEntries={['/clipboard-history']}>
-      <ConfigProvider>
-        <ShortcutProvider>
-          <MainLayout
-            header={<Header title="History" />}
-            main={<ClipHistoryPage />}
-          />
-        </ShortcutProvider>
-      </ConfigProvider>
+      <AppProviders>
+        <MainLayout
+          header={<Header title="History" />}
+          main={<ClipHistoryPage />}
+        />
+      </AppProviders>
     </MemoryRouter>,
   );
 }

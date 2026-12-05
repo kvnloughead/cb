@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import CommandPalette from '../../renderer/components/CommandPalette/CommandPalette';
-import { ConfigProvider } from '../../renderer/contexts/StoreContext';
+import AppProviders from '../../renderer/components/AppProviders/AppProviders';
 
 const configStoreClient = {
   getAll: jest.fn(),
@@ -10,9 +10,9 @@ const configStoreClient = {
 
 function renderCommandPalette() {
   render(
-    <ConfigProvider>
+    <AppProviders>
       <CommandPalette />
-    </ConfigProvider>,
+    </AppProviders>,
   );
 }
 

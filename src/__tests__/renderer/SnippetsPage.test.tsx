@@ -1,12 +1,11 @@
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { ConfigProvider } from '../../renderer/contexts/StoreContext';
-import { ShortcutProvider } from '../../renderer/contexts/ShortcutContext';
 import MainLayout from '../../renderer/components/MainLayout/MainLayout';
 import SnippetsPage from '../../renderer/pages/SnippetsPage';
 import Header from '../../renderer/components/Header/Header';
 import { Snippets } from '../../shared/config';
+import AppProviders from '../../renderer/components/AppProviders/AppProviders';
 
 const snippets: Snippets = {};
 for (let i = 1; i <= 10; i++) {
@@ -21,14 +20,12 @@ let consoleError: jest.SpyInstance;
 function renderSnippetsPage() {
   return render(
     <MemoryRouter initialEntries={['/']}>
-      <ConfigProvider>
-        <ShortcutProvider>
-          <MainLayout
-            header={<Header title="Snippets" />}
-            main={<SnippetsPage />}
-          />
-        </ShortcutProvider>
-      </ConfigProvider>
+      <AppProviders>
+        <MainLayout
+          header={<Header title="Snippets" />}
+          main={<SnippetsPage />}
+        />
+      </AppProviders>
     </MemoryRouter>,
   );
 }
