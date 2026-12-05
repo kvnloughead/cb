@@ -29,6 +29,10 @@ describe('App', () => {
           getAll: jest.fn().mockResolvedValue(undefined),
           set: jest.fn(),
         },
+        snippetsStoreClient: {
+          getAll: jest.fn().mockResolvedValue({}),
+          set: jest.fn().mockResolvedValue(undefined),
+        },
         ipcRenderer: {
           invoke,
           sendMessage: jest.fn(),

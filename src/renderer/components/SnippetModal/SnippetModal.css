@@ -1,0 +1,35 @@
+.snippet-modal {
+  visibility: hidden;
+  position: fixed;
+  left: 0px;
+  top: 0px;
+  z-index: 100;
+  width: 100%;
+
+  .container {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background-color: var(--secondary-bg-color);
+    font-family: var(--primary-font-family);
+    font-size: 14px;
+    width: 100%;
+  }
+
+  &.open {
+    visibility: visible;
+  }
+
+  input,
+  textarea {
+    padding: 4px 6px;
+    color: var(--main-text-color-invariant);
+    font-family: inherit;
+  }
+
+  .submit-btn {
+    font-family: inherit;
+    color: var(--main-text-color);
+  }
+}
