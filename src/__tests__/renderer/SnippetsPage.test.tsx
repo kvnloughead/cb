@@ -169,15 +169,15 @@ describe('SnippetsPage', () => {
   it('only shows the keyboard shortcut for the first 9 items', async () => {
     renderSnippetsPage();
 
-    const isMac = process.platform === 'darwin';
-    await screen.findByText(`${isMac ? '⌘' : '^'} 1`);
+    const isMac = window.electron.platform === 'darwin';
+    await screen.findByText(`${isMac ? '⌘' : '⌃'} 1`);
 
     for (let i = 1; i <= 9; i++) {
-      expect(screen.getByText(`${isMac ? '⌘' : '^'} ${i}`)).toBeInTheDocument();
+      expect(screen.getByText(`${isMac ? '⌘' : '⌃'} ${i}`)).toBeInTheDocument();
     }
 
     expect(
-      screen.queryByText(`${isMac ? '⌘' : '^'} 10`),
+      screen.queryByText(`${isMac ? '⌘' : '⌃'} 10`),
     ).not.toBeInTheDocument();
   });
 });

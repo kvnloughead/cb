@@ -16,6 +16,10 @@ for (let i = 4; i <= 10; i++) {
 }
 
 const invoke = jest.fn();
+const snippetsStoreClient = {
+  getAll: jest.fn().mockResolvedValue({}),
+  set: jest.fn(),
+};
 let consoleError: jest.SpyInstance;
 
 function renderClipboardPage() {
@@ -45,6 +49,7 @@ describe('ClipHistoryPage', () => {
           getAll: jest.fn().mockResolvedValue(undefined),
           set: jest.fn(),
         },
+        snippetsStoreClient,
         ipcRenderer: {
           invoke,
           sendMessage: jest.fn(),
@@ -180,15 +185,15 @@ describe('ClipHistoryPage', () => {
   it('only shows the keyboard shortcut for the first 9 items', async () => {
     renderClipboardPage();
 
-    const isMac = process.platform === 'darwin';
-    await screen.findByText(`${isMac ? '⌘' : '^'} 1`);
+    const isMac = window.electron.platform === 'darwin';
+    await screen.findByText(`${isMac ? '⌘' : '⌃'} 1`);
 
     for (let i = 1; i <= 9; i++) {
-      expect(screen.getByText(`${isMac ? '⌘' : '^'} ${i}`)).toBeInTheDocument();
+      expect(screen.getByText(`${isMac ? '⌘' : '⌃'} ${i}`)).toBeInTheDocument();
     }
 
     expect(
-      screen.queryByText(`${isMac ? '⌘' : '^'} 10`),
+      screen.queryByText(`${isMac ? '⌘' : '⌃'} 10`),
     ).not.toBeInTheDocument();
   });
 });
