@@ -30,6 +30,11 @@
   }
 }
 
+.snippet-list li.exact-match {
+  outline: 2px solid var(--focus-color);
+  border-radius: 4px;
+}
+
 .snippet-list .select-snippet-btn {
   position: absolute;
   inset: 0;

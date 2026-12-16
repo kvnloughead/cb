@@ -1,7 +1,14 @@
-import { ChangeEvent, SubmitEvent, useState, useRef } from 'react';
+import {
+  ChangeEvent,
+  KeyboardEvent,
+  SubmitEvent,
+  useState,
+  useRef,
+} from 'react';
 import { useSnippetModal } from '../../contexts/SnippetModalContext';
 import { useSnippets } from '../../contexts/StoreContext';
 import { useEscapeKey } from '../../hooks/useEscape';
+import { completeKey, matchingKeys } from '../../utils/keyCompletion';
 import { ConfirmationModal } from '../ConfirmationModal/ConfirmationModal';
 import './SnippetModal.css';
 
@@ -10,22 +17,103 @@ interface FormValues {
   value: string;
 }
 
+/** Maximum number of key suggestions shown below the key input. */
+const MAX_SUGGESTIONS = 8;
+
 export default function SnippetModal() {
-  const { state, close } = useSnippetModal();
+  const { state, close, setKeyDraft } = useSnippetModal();
   const snippetsStore = useSnippets();
   const formRef = useRef<HTMLFormElement>(null);
+  const keyInputRef = useRef<HTMLInputElement>(null);
+  const valueInputRef = useRef<HTMLTextAreaElement>(null);
+  // The value last filled in automatically from an existing snippet, so it
+  // can be replaced when the key changes without clobbering user edits.
+  const autoFilledValue = useRef('');
   const [values, setValues] = useState<FormValues>({ key: '', value: '' });
   const [error, setError] = useState('');
   const [prompt, setPrompt] = useState('');
 
   const isMac = window.electron.platform === 'darwin';
   const isDelete = state.mode === 'delete';
+  const modKey = isMac ? '⌘' : '⌃';
 
-  const handleChange = (
-    event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
+  const suggestions = values.key
+    ? matchingKeys(Object.keys(snippetsStore.data), values.key).filter(
+        (key) => key !== values.key,
+      )
+    : [];
+
+  /**
+   * Sets the key and mirrors it to the modal context so the snippets list can
+   * filter on it. In update mode, fills the value with the existing snippet's
+   * value, unless the user has typed their own value.
+   */
+  function setKey(key: string) {
+    setKeyDraft(key);
+
+    if (state.mode !== 'update') {
+      setValues({ ...values, key });
+      return;
+    }
+
+    const userEditedValue =
+      values.value !== '' && values.value !== autoFilledValue.current;
+    if (userEditedValue) {
+      setValues({ ...values, key });
+      return;
+    }
+
+    const value = snippetsStore.data[key] ?? '';
+    autoFilledValue.current = value;
+    setValues({ key, value });
+  }
+
+  const handleKeyChange = (event: ChangeEvent<HTMLInputElement>) => {
+    setKey(event.target.value);
+  };
+
+  /** Mod+ArrowUp: jump back to the key input. */
+  const handleValueInputKeyDown = (
+    event: KeyboardEvent<HTMLTextAreaElement>,
   ) => {
-    const { name, value } = event.target;
-    setValues({ ...values, [name]: value });
+    const modPressed = isMac ? event.metaKey : event.ctrlKey;
+    if (event.key === 'ArrowUp' && modPressed) {
+      event.preventDefault();
+      keyInputRef.current?.focus();
+    }
+  };
+
+  const handleValueChange = (event: ChangeEvent<HTMLTextAreaElement>) => {
+    setValues({ ...values, value: event.target.value });
+  };
+
+  /**
+   * - Tab: complete the key to the longest prefix shared by matching keys.
+   *   Never moves focus, so a partial key isn't replaced by accident.
+   * - Mod+ArrowDown: jump to the value input.
+   */
+  const handleKeyInputKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (
+      event.key === 'Tab' &&
+      !event.shiftKey &&
+      !event.altKey &&
+      !event.ctrlKey &&
+      !event.metaKey
+    ) {
+      event.preventDefault();
+      const completed = completeKey(
+        Object.keys(snippetsStore.data),
+        values.key,
+      );
+      if (completed !== values.key) setKey(completed);
+      return;
+    }
+
+    const modPressed = isMac ? event.metaKey : event.ctrlKey;
+    if (event.key === 'ArrowDown' && modPressed && valueInputRef.current) {
+      event.preventDefault();
+      valueInputRef.current.focus();
+    }
   };
 
   /**
@@ -108,13 +196,48 @@ export default function SnippetModal() {
           type="text"
           name="key"
           id="key-input"
+          ref={keyInputRef}
           aria-label="Enter key"
-          placeholder="Enter key"
-          onChange={handleChange}
+          placeholder={
+            isDelete
+              ? 'Enter key (Tab to complete)'
+              : `Enter key (Tab to complete, ${modKey}↓ for value)`
+          }
+          onChange={handleKeyChange}
+          onKeyDown={handleKeyInputKeyDown}
           value={values.key}
           aria-describedby="key-input-error"
+          aria-controls="key-suggestions"
+          autoComplete="off"
           required
         />
+        {suggestions.length > 0 && (
+          <ul
+            className="key-suggestions"
+            id="key-suggestions"
+            aria-label="Matching keys"
+          >
+            {suggestions.slice(0, MAX_SUGGESTIONS).map((key) => (
+              <li key={key}>
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  onClick={() => {
+                    setKey(key);
+                    keyInputRef.current?.focus();
+                  }}
+                >
+                  {key}
+                </button>
+              </li>
+            ))}
+            {suggestions.length > MAX_SUGGESTIONS && (
+              <li className="more">
+                …and {suggestions.length - MAX_SUGGESTIONS} more
+              </li>
+            )}
+          </ul>
+        )}
         <span className="error" id="key-input-error" role="alert">
           {error}
         </span>
@@ -122,14 +245,16 @@ export default function SnippetModal() {
           <textarea
             name="value"
             id="value-input"
+            ref={valueInputRef}
             aria-label="Enter value. Leave blank to use clipboard content"
             placeholder="Enter value. Leave blank to use clipboard content"
-            onChange={handleChange}
+            onChange={handleValueChange}
+            onKeyDown={handleValueInputKeyDown}
             value={values.value}
           />
         )}
         <button className="submit-btn" type="submit">
-          Submit ({isMac ? '⌘' : '⌃'}&nbsp;Enter)
+          Submit (Enter)
         </button>
       </form>
       <ConfirmationModal

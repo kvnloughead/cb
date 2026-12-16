@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import MainLayout from '../../renderer/components/MainLayout/MainLayout';
 import SnippetsPage from '../../renderer/pages/SnippetsPage';
@@ -179,5 +179,76 @@ describe('SnippetsPage', () => {
     expect(
       screen.queryByText(`${isMac ? '⌘' : '⌃'} 10`),
     ).not.toBeInTheDocument();
+  });
+
+  describe('while typing a key in the snippet modal', () => {
+    beforeEach(() => {
+      Element.prototype.scrollIntoView = jest.fn();
+    });
+
+    async function openSnippetModal(command: string) {
+      renderSnippetsPage();
+      await screen.findByText('snip1');
+      fireEvent.click(
+        screen.getByRole('button', { name: /Open Command Palette/ }),
+      );
+      fireEvent.click(await screen.findByRole('option', { name: command }));
+      return screen.findByLabelText('Enter key');
+    }
+
+    function listedKeys() {
+      return Array.from(
+        document.querySelectorAll('.snippet-list li .key'),
+        (el) => el.textContent,
+      );
+    }
+
+    it('filters the snippets list to keys starting with the typed key', async () => {
+      const keyInput = await openSnippetModal('Delete snippet');
+
+      fireEvent.change(keyInput, { target: { value: 'ab' } });
+
+      expect(listedKeys()).toEqual(['abc', 'abcd']);
+    });
+
+    it('matches on key prefix only, not values or substrings', async () => {
+      const keyInput = await openSnippetModal('New snippet');
+
+      fireEvent.change(keyInput, { target: { value: 'val' } });
+      expect(listedKeys()).toEqual([]);
+
+      fireEvent.change(keyInput, { target: { value: 'bc' } });
+      expect(listedKeys()).toEqual([]);
+    });
+
+    it('highlights the snippet whose key exactly matches', async () => {
+      const keyInput = await openSnippetModal('Update snippet');
+
+      fireEvent.change(keyInput, { target: { value: 'abc' } });
+
+      const rows = document.querySelectorAll('.snippet-list li');
+      expect(rows).toHaveLength(2);
+      expect(rows[0]).toHaveClass('exact-match');
+      expect(rows[1]).not.toHaveClass('exact-match');
+    });
+
+    it('shows every snippet while the key is empty', async () => {
+      await openSnippetModal('New snippet');
+
+      expect(listedKeys()).toHaveLength(12);
+    });
+
+    it('restores the full list when the modal closes', async () => {
+      const keyInput = await openSnippetModal('Delete snippet');
+      fireEvent.change(keyInput, { target: { value: 'ab' } });
+      expect(listedKeys()).toEqual(['abc', 'abcd']);
+
+      fireEvent.keyDown(document, { key: 'Escape' });
+
+      await waitFor(() => {
+        expect(listedKeys()).toHaveLength(12);
+      });
+      expect(document.querySelector('.exact-match')).not.toBeInTheDocument();
+    });
   });
 });

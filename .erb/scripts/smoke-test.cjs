@@ -138,8 +138,10 @@ async function main() {
 }
 
 /**
- * Drives the command palette's "Delete snippet" command end to end: seeds a
- * snippet, deletes it through the UI, and verifies the store no longer has it.
+ * Drives the command palette's "Delete snippet" command end to end: seeds
+ * snippets, starts from the history page, types a partial key, checks the
+ * snippets list previews the matches, Tab-completes the key, deletes it
+ * through the UI, and verifies the store no longer has it.
  */
 async function smokeDeleteSnippet({ evaluate, send }) {
   const key = 'smoke-delete-snippet';
@@ -160,6 +162,22 @@ async function smokeDeleteSnippet({ evaluate, send }) {
       el.click();
       return true;
     })()`);
+
+  const listedKeys = () =>
+    evaluate(`Array.from(
+      document.querySelectorAll('.snippet-list li .key'),
+      (el) => el.textContent,
+    )`);
+
+  // Start on the history page: snippet commands should switch to snippets.
+  await waitFor(() => click('nav a', 'History'), 'history nav link');
+  await waitFor(
+    () =>
+      evaluate(
+        'document.querySelector("h1")?.textContent === "History" && !document.querySelector(".snippet-list")',
+      ),
+    'history page',
+  );
 
   await waitFor(
     () => click('.command-palette button', 'Open Command Palette'),
@@ -185,13 +203,43 @@ async function smokeDeleteSnippet({ evaluate, send }) {
     'Delete mode should not show the value input',
   );
 
-  await send('Input.insertText', { text: key });
+  // Both seeded keys share the 'smoke-' prefix.
+  await send('Input.insertText', { text: 'smoke-' });
+  await waitFor(async () => {
+    const keys = await listedKeys();
+    return keys.length === 2 && keys.every((k) => k.startsWith('smoke-'));
+  }, 'snippets list filtered to typed prefix');
+
+  await send('Input.insertText', { text: 'd' });
+  for (const type of ['keyDown', 'keyUp']) {
+    await send('Input.dispatchKeyEvent', {
+      type,
+      key: 'Tab',
+      code: 'Tab',
+      windowsVirtualKeyCode: 9,
+    });
+  }
   await waitFor(
     () =>
       evaluate(
         `document.querySelector('#key-input')?.value === ${JSON.stringify(key)}`,
       ),
-    'typed snippet key',
+    'Tab-completed snippet key',
+  );
+  assert.equal(
+    await evaluate(
+      'document.activeElement === document.querySelector("#key-input")',
+    ),
+    true,
+    'Tab should keep focus in the key input',
+  );
+  assert.deepEqual(await listedKeys(), [key]);
+  assert.equal(
+    await evaluate(
+      'document.querySelector(".snippet-list li.exact-match .key")?.textContent',
+    ),
+    key,
+    'The exactly matching snippet should be highlighted',
   );
   await click('.snippet-modal .submit-btn');
 

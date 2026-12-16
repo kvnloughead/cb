@@ -21,6 +21,13 @@ type SnippetModalState =
 
 type SnippetModalContextValue = {
   state: SnippetModalState;
+  /**
+   * The key currently typed into the modal's key input. Lets other
+   * components, such as the snippets list, preview which snippets match.
+   * Reset to an empty string whenever the modal opens or closes.
+   */
+  keyDraft: string;
+  setKeyDraft: (key: string) => void;
   open: (state: Exclude<SnippetModalState, { mode: 'closed' }>) => void;
   close: () => void;
 };
@@ -37,17 +44,22 @@ export function SnippetModalProvider({ children }: SnippetModalProviderProps) {
   const [state, setState] = useState<SnippetModalState>({
     mode: 'closed',
   });
+  const [keyDraft, setKeyDraft] = useState('');
 
   const open = (newState: Exclude<SnippetModalState, { mode: 'closed' }>) => {
+    setKeyDraft('');
     setState(newState);
   };
 
   const close = () => {
+    setKeyDraft('');
     setState({ mode: 'closed' });
   };
 
   return (
-    <SnippetModalContext.Provider value={{ state, open, close }}>
+    <SnippetModalContext.Provider
+      value={{ state, open, close, keyDraft, setKeyDraft }}
+    >
       {children}
     </SnippetModalContext.Provider>
   );

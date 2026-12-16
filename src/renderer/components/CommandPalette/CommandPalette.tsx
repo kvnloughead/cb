@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import type { ComponentProps } from 'react';
 import * as Popover from '@radix-ui/react-popover';
 import { Command } from 'cmdk';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 import { useSnippetModal } from '../../contexts/SnippetModalContext';
 import SnippetModal from '../SnippetModal/SnippetModal';
@@ -29,6 +30,19 @@ const CommandPalette = () => {
 
   const snippetModal = useSnippetModal();
   const snippetOpen = snippetModal.state.mode !== 'closed';
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  /**
+   * Opens the snippet modal on the snippets page, so the snippets list is
+   * visible to preview which keys match what's typed.
+   */
+  function openSnippetModal(state: Parameters<typeof snippetModal.open>[0]) {
+    setSearch('');
+    setIsOpen(false);
+    if (location.pathname !== '/') navigate('/');
+    snippetModal.open(state);
+  }
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -141,33 +155,21 @@ const CommandPalette = () => {
 
                         <Command.Item
                           className="item"
-                          onSelect={() => {
-                            setSearch('');
-                            setIsOpen(false);
-                            snippetModal.open({ mode: 'new' });
-                          }}
+                          onSelect={() => openSnippetModal({ mode: 'new' })}
                         >
                           New snippet
                         </Command.Item>
 
                         <Command.Item
                           className="item"
-                          onSelect={() => {
-                            setSearch('');
-                            setIsOpen(false);
-                            snippetModal.open({ mode: 'update' });
-                          }}
+                          onSelect={() => openSnippetModal({ mode: 'update' })}
                         >
                           Update snippet
                         </Command.Item>
 
                         <Command.Item
                           className="item"
-                          onSelect={() => {
-                            setSearch('');
-                            setIsOpen(false);
-                            snippetModal.open({ mode: 'delete' });
-                          }}
+                          onSelect={() => openSnippetModal({ mode: 'delete' })}
                         >
                           Delete snippet
                         </Command.Item>

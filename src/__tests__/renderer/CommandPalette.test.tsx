@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import CommandPalette from '../../renderer/components/CommandPalette/CommandPalette';
 import AppProviders from '../../renderer/components/AppProviders/AppProviders';
 
@@ -14,11 +15,32 @@ const snippetsStoreClient = {
   delete: jest.fn(),
 };
 
-function renderCommandPalette() {
+function renderCommandPalette(initialPath = '/') {
   render(
-    <AppProviders>
-      <CommandPalette />
-    </AppProviders>,
+    <MemoryRouter initialEntries={[initialPath]}>
+      <AppProviders>
+        <Routes>
+          <Route
+            path="/"
+            element={
+              <>
+                <h1>Snippets page</h1>
+                <CommandPalette />
+              </>
+            }
+          />
+          <Route
+            path="/clipboard-history"
+            element={
+              <>
+                <h1>History page</h1>
+                <CommandPalette />
+              </>
+            }
+          />
+        </Routes>
+      </AppProviders>
+    </MemoryRouter>,
   );
 }
 
@@ -151,6 +173,30 @@ describe('CommandPalette', () => {
 
       expect(await screen.findByLabelText('Enter key')).toBeVisible();
       expect(document.querySelector('.snippet-modal')).toHaveClass('open');
+    },
+  );
+
+  it.each([
+    { command: 'New snippet' },
+    { command: 'Update snippet' },
+    { command: 'Delete snippet' },
+  ])(
+    'switches to the snippets page when $command is selected from the history page',
+    async ({ command }) => {
+      renderCommandPalette('/clipboard-history');
+      expect(
+        await screen.findByRole('heading', { name: 'History page' }),
+      ).toBeInTheDocument();
+
+      fireEvent.click(
+        await screen.findByRole('button', { name: /Open Command Palette/ }),
+      );
+      fireEvent.click(await screen.findByRole('option', { name: command }));
+
+      expect(
+        await screen.findByRole('heading', { name: 'Snippets page' }),
+      ).toBeInTheDocument();
+      expect(await screen.findByLabelText('Enter key')).toBeVisible();
     },
   );
 

@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 import App from '../../renderer/App';
@@ -29,8 +29,9 @@ describe('App', () => {
           getAll: jest.fn().mockResolvedValue(undefined),
           set: jest.fn(),
         },
+        platform: 'darwin',
         snippetsStoreClient: {
-          getAll: jest.fn().mockResolvedValue({}),
+          getAll: jest.fn().mockResolvedValue({ greeting: 'hello world' }),
           set: jest.fn().mockResolvedValue(undefined),
         },
         ipcRenderer: {
@@ -70,5 +71,48 @@ describe('App', () => {
 
     renderApp(['clipboard-history']);
     expect(await screen.findByRole('searchbox')).toHaveFocus();
+  });
+
+  it.each(['New snippet', 'Update snippet', 'Delete snippet'])(
+    'switches from the history page to the snippets page when %s is selected',
+    async (command) => {
+      Element.prototype.scrollIntoView = jest.fn();
+      renderApp(['/clipboard-history']);
+      expect(
+        await screen.findByRole('heading', { name: 'cb' }),
+      ).toHaveTextContent('History');
+
+      fireEvent.click(
+        screen.getByRole('button', { name: /Open Command Palette/ }),
+      );
+      fireEvent.click(await screen.findByRole('option', { name: command }));
+
+      expect(
+        await screen.findByRole('heading', { name: 'cb' }),
+      ).toHaveTextContent('Snippets');
+      expect(await screen.findByLabelText('Enter key')).toBeVisible();
+      expect(await screen.findByText('hello world')).toBeInTheDocument();
+    },
+  );
+
+  it('fills the value field with the existing value when an update key matches', async () => {
+    Element.prototype.scrollIntoView = jest.fn();
+    renderApp(['/']);
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Open Command Palette/ }),
+    );
+    fireEvent.click(
+      await screen.findByRole('option', { name: 'Update snippet' }),
+    );
+    fireEvent.change(await screen.findByLabelText('Enter key'), {
+      target: { value: 'greeting' },
+    });
+
+    expect(
+      screen.getByLabelText(
+        'Enter value. Leave blank to use clipboard content',
+      ),
+    ).toHaveValue('hello world');
   });
 });

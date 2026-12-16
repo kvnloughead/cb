@@ -32,4 +32,29 @@
     font-family: inherit;
     color: var(--main-text-color);
   }
+
+  .key-suggestions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin-top: -4px;
+    font-size: 13px;
+
+    button {
+      font-family: inherit;
+      color: var(--main-text-color);
+      background: none;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+
+      &:hover {
+        text-decoration: underline;
+      }
+    }
+
+    .more {
+      color: var(--placeholder-text-color);
+    }
+  }
 }
