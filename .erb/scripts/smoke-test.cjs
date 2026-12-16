@@ -235,13 +235,33 @@ async function smokeDeleteSnippet({ evaluate, send }) {
   );
   assert.deepEqual(await listedKeys(), [key]);
   assert.equal(
+    await evaluate('document.querySelector("#key-input").getAttribute("role")'),
+    'combobox',
+  );
+  assert.match(
+    await evaluate(
+      'document.querySelector("[role=status]")?.textContent ?? ""',
+    ),
+    /Completed to/,
+    'Tab completion should be announced',
+  );
+  assert.equal(
     await evaluate(
       'document.querySelector(".snippet-list li.exact-match .key")?.textContent',
     ),
     key,
     'The exactly matching snippet should be highlighted',
   );
-  await click('.snippet-modal .submit-btn');
+  // Submit with Mod+Enter (Command on macOS, Control elsewhere)
+  for (const type of ['rawKeyDown', 'keyUp']) {
+    await send('Input.dispatchKeyEvent', {
+      type,
+      key: 'Enter',
+      code: 'Enter',
+      windowsVirtualKeyCode: 13,
+      modifiers: process.platform === 'darwin' ? 4 : 2,
+    });
+  }
 
   await waitFor(
     () =>

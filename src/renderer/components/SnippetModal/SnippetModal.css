@@ -33,28 +33,40 @@
     color: var(--main-text-color);
   }
 
+  .hint {
+    margin-top: -4px;
+    font-size: 12px;
+    color: var(--placeholder-text-color);
+  }
+
   .key-suggestions {
     display: flex;
     flex-wrap: wrap;
     gap: 4px 12px;
-    margin-top: -4px;
     font-size: 13px;
 
-    button {
-      font-family: inherit;
+    &[hidden] {
+      display: none;
+    }
+
+    [role='option'] {
       color: var(--main-text-color);
-      background: none;
-      border: none;
-      padding: 0;
+      border-radius: 4px;
+      padding: 0 4px;
       cursor: pointer;
 
       &:hover {
         text-decoration: underline;
       }
-    }
 
-    .more {
-      color: var(--placeholder-text-color);
+      &[aria-selected='true'] {
+        outline: 2px solid var(--focus-color);
+      }
     }
+  }
+
+  .more-suggestions {
+    font-size: 13px;
+    color: var(--placeholder-text-color);
   }
 }

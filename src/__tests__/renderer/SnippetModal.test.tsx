@@ -1,5 +1,11 @@
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import AppProviders from '../../renderer/components/AppProviders/AppProviders';
 import SnippetModal from '../../renderer/components/SnippetModal/SnippetModal';
 import { useSnippetModal } from '../../renderer/contexts/SnippetModalContext';
@@ -249,14 +255,17 @@ describe('SnippetModal', () => {
       const keyInput = await openModal('delete');
 
       fireEvent.change(keyInput, { target: { value: 'git' } });
-      const list = screen.getByRole('list', { name: 'Matching keys' });
-      expect(list).toHaveTextContent('git-log');
-      expect(list).toHaveTextContent('git-status');
-      expect(list).not.toHaveTextContent('docker-ps');
+      const listbox = screen.getByRole('listbox', { name: 'Matching keys' });
+      expect(
+        Array.from(
+          listbox.querySelectorAll('[role="option"]'),
+          (o) => o.textContent,
+        ),
+      ).toEqual(['git-log', 'git-status']);
 
       fireEvent.change(keyInput, { target: { value: 'git-log' } });
       expect(
-        screen.queryByRole('list', { name: 'Matching keys' }),
+        screen.queryByRole('listbox', { name: 'Matching keys' }),
       ).not.toBeInTheDocument();
     });
 
@@ -264,7 +273,7 @@ describe('SnippetModal', () => {
       const keyInput = await openModal('delete');
 
       fireEvent.change(keyInput, { target: { value: 'git' } });
-      fireEvent.click(screen.getByRole('button', { name: 'git-status' }));
+      fireEvent.click(screen.getByRole('option', { name: 'git-status' }));
 
       expect(keyInput).toHaveValue('git-status');
       expect(keyInput).toHaveFocus();
@@ -336,13 +345,12 @@ describe('SnippetModal', () => {
       expect(keyInput).toHaveFocus();
     });
 
-    it('shows the shortcuts in the key placeholder', async () => {
-      const keyInput = await openModal('new');
+    it('shows the shortcuts in a visible hint', async () => {
+      await openModal('new');
 
-      expect(keyInput).toHaveAttribute(
-        'placeholder',
-        'Enter key (Tab to complete, ⌘↓ for value)',
-      );
+      expect(
+        screen.getByText('Tab completes · ⌘↑ / ⌘↓ move focus · ⌘Enter submits'),
+      ).toBeVisible();
     });
 
     it('fills the existing value in update mode when the key matches', async () => {
@@ -380,6 +388,259 @@ describe('SnippetModal', () => {
       fireEvent.change(keyInput, { target: { value: 'docker-ps' } });
 
       expect(screen.getByLabelText(valueLabel)).toHaveValue('');
+    });
+
+    it('submits with Cmd+Enter from the value input', async () => {
+      const keyInput = await openModal('new');
+      fireEvent.change(keyInput, { target: { value: 'npm-test' } });
+      const valueInput = screen.getByLabelText(valueLabel);
+      fireEvent.change(valueInput, { target: { value: 'npm test' } });
+
+      fireEvent.keyDown(valueInput, { key: 'Enter', metaKey: true });
+
+      await waitFor(() => {
+        expect(snippetsStoreClient.set).toHaveBeenCalledWith(
+          'npm-test',
+          'npm test',
+        );
+      });
+    });
+
+    it('submits with Cmd+Enter from the key input', async () => {
+      const keyInput = await openModal('delete');
+      fireEvent.change(keyInput, { target: { value: 'docker-ps' } });
+
+      fireEvent.keyDown(keyInput, { key: 'Enter', metaKey: true });
+
+      expect(
+        await screen.findByRole('heading', {
+          name: 'Delete snippet "docker-ps"?',
+        }),
+      ).toBeVisible();
+    });
+
+    it('does not submit on a plain Enter in the value input', async () => {
+      const keyInput = await openModal('new');
+      fireEvent.change(keyInput, { target: { value: 'npm-test' } });
+      const valueInput = screen.getByLabelText(valueLabel);
+
+      fireEvent.keyDown(valueInput, { key: 'Enter' });
+
+      expect(snippetsStoreClient.set).not.toHaveBeenCalled();
+    });
+
+    it('shows Cmd+Enter on the submit button', async () => {
+      await openModal('new');
+
+      expect(screen.getByRole('button', { name: /Submit/ })).toHaveTextContent(
+        'Submit (⌘ Enter)',
+      );
+    });
+  });
+
+  describe('screen reader support', () => {
+    const snippets = {
+      'git-log': 'git log --oneline',
+      'git-status': 'git status',
+      'docker-ps': 'docker ps',
+    };
+    const valueLabel = 'Enter value. Leave blank to use clipboard content';
+
+    async function openModal(mode: 'new' | 'update' | 'delete') {
+      snippetsStoreClient.getAll.mockResolvedValue(snippets);
+      await renderSnippetModal(snippets);
+      const buttonName = {
+        new: 'Open new snippet',
+        update: 'Open update snippet',
+        delete: 'Open delete snippet',
+      }[mode];
+      fireEvent.click(screen.getByRole('button', { name: buttonName }));
+      const keyInput = screen.getByRole('combobox', { name: 'Enter key' });
+      keyInput.focus();
+      return keyInput;
+    }
+
+    // Scope to the modal; the test harness's <output> elements are also statuses
+    const announcement = () =>
+      within(document.querySelector('.snippet-modal') as HTMLElement).getByRole(
+        'status',
+      );
+
+    it('exposes the key input as a list autocomplete combobox', async () => {
+      const keyInput = await openModal('new');
+
+      expect(keyInput).toHaveAttribute('aria-autocomplete', 'list');
+      expect(keyInput).toHaveAttribute('aria-controls', 'key-suggestions');
+      expect(keyInput).toHaveAttribute('aria-expanded', 'false');
+
+      fireEvent.change(keyInput, { target: { value: 'git' } });
+      expect(keyInput).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('describes the keyboard shortcuts on the key input', async () => {
+      const keyInput = await openModal('new');
+
+      expect(keyInput).toHaveAccessibleDescription(
+        'Tab completes the key. Up and Down Arrow choose a matching key. Command Down Arrow moves to the value. Command Enter submits.',
+      );
+    });
+
+    it('omits the value shortcut from the description in delete mode', async () => {
+      const keyInput = await openModal('delete');
+
+      expect(keyInput).toHaveAccessibleDescription(
+        'Tab completes the key. Up and Down Arrow choose a matching key. Command Enter submits.',
+      );
+    });
+
+    it('includes a validation error in the key input description', async () => {
+      const keyInput = await openModal('delete');
+      fireEvent.change(keyInput, { target: { value: 'missing' } });
+
+      fireEvent.click(screen.getByRole('button', { name: /Submit/ }));
+
+      expect(keyInput).toHaveAccessibleDescription(
+        expect.stringContaining('No snippet found with key "missing"'),
+      );
+    });
+
+    it('describes the shortcuts on the value input', async () => {
+      await openModal('new');
+
+      expect(screen.getByLabelText(valueLabel)).toHaveAccessibleDescription(
+        'Command Up Arrow returns to the key. Command Enter submits.',
+      );
+    });
+
+    it('uses Control in descriptions on non-macOS platforms', async () => {
+      window.electron.platform = 'linux';
+      const keyInput = await openModal('new');
+
+      expect(keyInput).toHaveAccessibleDescription(
+        expect.stringContaining('Control Down Arrow moves to the value.'),
+      );
+      fireEvent.keyDown(keyInput, { key: 'ArrowDown', ctrlKey: true });
+      expect(screen.getByLabelText(valueLabel)).toHaveFocus();
+    });
+
+    it('moves through suggestions with the arrow keys and selects with Enter', async () => {
+      const keyInput = await openModal('delete');
+      fireEvent.change(keyInput, { target: { value: 'git' } });
+
+      fireEvent.keyDown(keyInput, { key: 'ArrowDown' });
+      expect(screen.getByRole('option', { name: 'git-log' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+      expect(keyInput).toHaveAttribute(
+        'aria-activedescendant',
+        'key-suggestion-0',
+      );
+
+      fireEvent.keyDown(keyInput, { key: 'ArrowDown' });
+      fireEvent.keyDown(keyInput, { key: 'ArrowDown' });
+      expect(
+        screen.getByRole('option', { name: 'git-status' }),
+      ).toHaveAttribute('aria-selected', 'true');
+
+      fireEvent.keyDown(keyInput, { key: 'Enter' });
+      expect(keyInput).toHaveValue('git-status');
+      expect(keyInput).not.toHaveAttribute('aria-activedescendant');
+      // Selecting a suggestion does not submit the form
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('returns to the input text with ArrowUp from the first suggestion', async () => {
+      const keyInput = await openModal('delete');
+      fireEvent.change(keyInput, { target: { value: 'git' } });
+
+      fireEvent.keyDown(keyInput, { key: 'ArrowDown' });
+      fireEvent.keyDown(keyInput, { key: 'ArrowUp' });
+
+      expect(keyInput).not.toHaveAttribute('aria-activedescendant');
+      expect(
+        screen
+          .getAllByRole('option')
+          .every((o) => o.getAttribute('aria-selected') === 'false'),
+      ).toBe(true);
+    });
+
+    it('closes the suggestions with Escape, then the modal with a second Escape', async () => {
+      const keyInput = await openModal('delete');
+      fireEvent.change(keyInput, { target: { value: 'git' } });
+
+      fireEvent.keyDown(keyInput, { key: 'Escape' });
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+      expect(keyInput).toHaveAttribute('aria-expanded', 'false');
+      expect(document.querySelector('.snippet-modal')).toHaveClass('open');
+
+      fireEvent.keyDown(keyInput, { key: 'Escape' });
+      expect(document.querySelector('.snippet-modal')).not.toHaveClass('open');
+    });
+
+    it('reopens the suggestions when the key changes after Escape', async () => {
+      const keyInput = await openModal('delete');
+      fireEvent.change(keyInput, { target: { value: 'g' } });
+      fireEvent.keyDown(keyInput, { key: 'Escape' });
+
+      fireEvent.change(keyInput, { target: { value: 'gi' } });
+
+      expect(screen.getByRole('listbox')).toBeInTheDocument();
+    });
+
+    it.each([
+      { typed: 'git', expected: '2 matching keys.' },
+      { typed: 'dock', expected: '1 matching key.' },
+      { typed: 'npm', expected: 'No matching keys.' },
+    ])('announces "$expected" for "$typed"', async ({ typed, expected }) => {
+      const keyInput = await openModal('new');
+
+      fireEvent.change(keyInput, { target: { value: typed } });
+
+      expect(announcement()).toHaveTextContent(expected);
+    });
+
+    it('announces Tab completions', async () => {
+      const keyInput = await openModal('new');
+      fireEvent.change(keyInput, { target: { value: 'g' } });
+
+      fireEvent.keyDown(keyInput, { key: 'Tab' });
+      expect(announcement()).toHaveTextContent(
+        'Completed to "git-". 2 matching keys.',
+      );
+
+      fireEvent.keyDown(keyInput, { key: 'Tab' });
+      expect(announcement()).toHaveTextContent(
+        'No further completion. 2 matching keys.',
+      );
+    });
+
+    it('announces when a new key already exists', async () => {
+      const keyInput = await openModal('new');
+
+      fireEvent.change(keyInput, { target: { value: 'git-log' } });
+
+      expect(announcement()).toHaveTextContent(
+        'Snippet "git-log" already exists.',
+      );
+    });
+
+    it('announces when the existing value is filled in during update', async () => {
+      const keyInput = await openModal('update');
+
+      fireEvent.change(keyInput, { target: { value: 'docker-ps' } });
+
+      expect(announcement()).toHaveTextContent(
+        'Snippet "docker-ps" found, value filled in.',
+      );
+    });
+
+    it('announces a found key in delete mode', async () => {
+      const keyInput = await openModal('delete');
+
+      fireEvent.change(keyInput, { target: { value: 'docker-ps' } });
+
+      expect(announcement()).toHaveTextContent('Snippet "docker-ps" found.');
     });
   });
 });
