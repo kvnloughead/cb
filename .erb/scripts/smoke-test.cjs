@@ -1,6 +1,12 @@
 const assert = require('node:assert/strict');
 const { spawn, spawnSync } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const { setTimeout: delay } = require('node:timers/promises');
+
+// Isolated profile so UI checks never touch the developer's real stores.
+const userDataPath = fs.mkdtempSync(path.join(os.tmpdir(), 'cb-smoke-'));
 
 const port = Number(process.env.SMOKE_PORT || 1213);
 const debugPort = Number(process.env.SMOKE_DEBUG_PORT || 9335);
@@ -21,6 +27,7 @@ const child = spawn(
     env: {
       ...process.env,
       PORT: String(port),
+      CB_TEST_USER_DATA: userDataPath,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   },
@@ -122,8 +129,100 @@ async function main() {
     'ok',
   );
 
+  console.log('Electron startup passed.');
+
+  await smokeDeleteSnippet({ evaluate, send });
+
   assert.deepEqual(exceptions, []);
-  console.log('Electron startup passed: no renderer exceptions.');
+  console.log('Smoke tests passed: no renderer exceptions.');
+}
+
+/**
+ * Drives the command palette's "Delete snippet" command end to end: seeds a
+ * snippet, deletes it through the UI, and verifies the store no longer has it.
+ */
+async function smokeDeleteSnippet({ evaluate, send }) {
+  const key = 'smoke-delete-snippet';
+  const keptKey = 'smoke-kept-snippet';
+
+  await evaluate(`Promise.all([
+    window.electron.snippetsStoreClient.set(${JSON.stringify(key)}, 'doomed'),
+    window.electron.snippetsStoreClient.set(${JSON.stringify(keptKey)}, 'kept'),
+  ])`);
+  // Reload so the renderer's snippets context picks up the seeded data.
+  await evaluate('location.reload()');
+
+  const click = (selector, text) =>
+    evaluate(`(() => {
+      const el = [...document.querySelectorAll(${JSON.stringify(selector)})]
+        .find((node) => ${text ? `node.textContent.includes(${JSON.stringify(text)})` : 'true'});
+      if (!el) return false;
+      el.click();
+      return true;
+    })()`);
+
+  await waitFor(
+    () => click('.command-palette button', 'Open Command Palette'),
+    'command palette trigger',
+  );
+  await waitFor(
+    () => click('[cmdk-item]', 'Delete snippet'),
+    'Delete snippet command',
+  );
+  await waitFor(
+    () =>
+      evaluate(`(() => {
+        const input = document.querySelector('.snippet-modal.open #key-input');
+        if (!input) return false;
+        input.focus();
+        return document.activeElement === input;
+      })()`),
+    'snippet modal key input',
+  );
+  assert.equal(
+    await evaluate('document.querySelector("#value-input") === null'),
+    true,
+    'Delete mode should not show the value input',
+  );
+
+  await send('Input.insertText', { text: key });
+  await waitFor(
+    () =>
+      evaluate(
+        `document.querySelector('#key-input')?.value === ${JSON.stringify(key)}`,
+      ),
+    'typed snippet key',
+  );
+  await click('.snippet-modal .submit-btn');
+
+  await waitFor(
+    () =>
+      evaluate(
+        `document.querySelector('dialog[open] h3')?.textContent === ${JSON.stringify(`Delete snippet "${key}"?`)}`,
+      ),
+    'delete confirmation prompt',
+  );
+  await click('dialog[open] button[type="submit"]');
+
+  await waitFor(
+    () =>
+      evaluate(
+        `window.electron.snippetsStoreClient.has(${JSON.stringify(key)}).then((has) => !has)`,
+      ),
+    'snippet removed from store',
+  );
+  assert.equal(
+    await evaluate(
+      `window.electron.snippetsStoreClient.has(${JSON.stringify(keptKey)})`,
+    ),
+    true,
+    'Deleting one snippet should not remove others',
+  );
+  await waitFor(
+    () => evaluate('document.querySelector(".snippet-modal") === null'),
+    'snippet modal to close',
+  );
+  console.log('Delete snippet command passed.');
 }
 
 main()
@@ -141,6 +240,7 @@ main()
         if (signal === 'SIGTERM') await delay(1000);
       }
     }
+    fs.rmSync(userDataPath, { recursive: true, force: true });
   })
   .catch((error) => {
     console.error(error);

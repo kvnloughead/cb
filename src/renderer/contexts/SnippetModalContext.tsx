@@ -9,11 +9,15 @@ import { createContext, useContext, useState, type ReactNode } from 'react';
  *
  * - When mode is 'update', inputs for key and value are shown. The key is
  * key input is filled if its value is provided.
+ *
+ * - 'delete': only the key input is shown. The user confirms before the
+ * snippet is removed.
  */
 type SnippetModalState =
   | { mode: 'closed' }
   | { mode: 'new'; value?: string }
-  | { mode: 'update'; key?: string };
+  | { mode: 'update'; key?: string }
+  | { mode: 'delete' };
 
 type SnippetModalContextValue = {
   state: SnippetModalState;

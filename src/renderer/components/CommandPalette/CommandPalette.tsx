@@ -160,6 +160,17 @@ const CommandPalette = () => {
                         >
                           Update snippet
                         </Command.Item>
+
+                        <Command.Item
+                          className="item"
+                          onSelect={() => {
+                            setSearch('');
+                            setIsOpen(false);
+                            snippetModal.open({ mode: 'delete' });
+                          }}
+                        >
+                          Delete snippet
+                        </Command.Item>
                       </Command.Group>
                     )}
 

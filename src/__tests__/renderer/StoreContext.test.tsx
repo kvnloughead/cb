@@ -10,16 +10,24 @@ import { useState } from 'react';
 import {
   ConfigProvider,
   useConfig,
+  SnippetsProvider,
+  useSnippets,
 } from '../../renderer/contexts/StoreContext';
 
 const mockGetAll = jest.fn();
 const mockSet = jest.fn();
+const mockSnippetsGetAll = jest.fn();
+const mockSnippetsDelete = jest.fn();
 
 beforeAll(() => {
   global.window.electron = {
     configStoreClient: {
       getAll: mockGetAll,
       set: mockSet,
+    },
+    snippetsStoreClient: {
+      getAll: mockSnippetsGetAll,
+      delete: mockSnippetsDelete,
     },
   } as any;
 });
@@ -211,5 +219,68 @@ describe('StoreContext & Provider', () => {
     );
 
     consoleSpy.mockRestore();
+  });
+
+  describe('remove', () => {
+    function RemoveSnippet() {
+      const { data, remove } = useSnippets();
+      const [message, setMessage] = useState('');
+      return (
+        <div>
+          <div data-testid="snippets">{JSON.stringify(data)}</div>
+          <div data-testid="remove-error">{message}</div>
+          <button
+            onClick={() => {
+              void remove('a').catch((removeError: Error) =>
+                setMessage(removeError.message),
+              );
+            }}
+          >
+            Remove a
+          </button>
+        </div>
+      );
+    }
+
+    it('optimistically removes the key and deletes it from the Electron store', async () => {
+      mockSnippetsGetAll.mockResolvedValue({ a: '1', b: '2' });
+      mockSnippetsDelete.mockResolvedValue(undefined);
+
+      render(
+        <SnippetsProvider>
+          <RemoveSnippet />
+        </SnippetsProvider>,
+      );
+
+      const snippets = await screen.findByTestId('snippets');
+      expect(snippets).toHaveTextContent('{"a":"1","b":"2"}');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Remove a' }));
+
+      expect(snippets).toHaveTextContent('{"b":"2"}');
+      expect(mockSnippetsDelete).toHaveBeenCalledTimes(1);
+      expect(mockSnippetsDelete).toHaveBeenCalledWith('a');
+    });
+
+    it('restores the key and rejects when persisting the delete fails', async () => {
+      mockSnippetsGetAll.mockResolvedValue({ a: '1', b: '2' });
+      mockSnippetsDelete.mockRejectedValue(new Error('Delete failed'));
+
+      render(
+        <SnippetsProvider>
+          <RemoveSnippet />
+        </SnippetsProvider>,
+      );
+
+      await screen.findByTestId('snippets');
+      fireEvent.click(screen.getByRole('button', { name: 'Remove a' }));
+
+      await waitFor(() => {
+        expect(screen.getByTestId('remove-error')).toHaveTextContent(
+          'Delete failed',
+        );
+      });
+      expect(screen.getByTestId('snippets')).toHaveTextContent('"a":"1"');
+    });
   });
 });
