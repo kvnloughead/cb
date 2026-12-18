@@ -40,9 +40,10 @@ import ClipHistoryDB from './database/clip-history';
 import { ConfigOptions, ConfigOptionsSchema } from '../shared/config';
 import { setStoreHandlers } from './store/store';
 
-// Disable hardware acceleration on Linux CI runs
-// Analogous to the --disable-gpu flag
+// Disable hardware acceleration on Linux CI runs.
 if (CI === 'true' && process.platform === 'linux') {
+  app.commandLine.appendSwitch('disable-gpu');
+  app.commandLine.appendSwitch('disable-software-rasterizer');
   app.disableHardwareAcceleration();
 }
 
