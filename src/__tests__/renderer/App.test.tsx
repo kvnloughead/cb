@@ -95,6 +95,30 @@ describe('App', () => {
     },
   );
 
+  it.each([
+    ['New snippet', '/'],
+    ['Update snippet', '/'],
+    ['Delete snippet', '/'],
+    ['New snippet', '/clipboard-history'],
+    ['Update snippet', '/clipboard-history'],
+    ['Delete snippet', '/clipboard-history'],
+  ])(
+    'focuses the key input when %s is selected on %s',
+    async (command, path) => {
+      Element.prototype.scrollIntoView = jest.fn();
+      renderApp([path]);
+
+      fireEvent.click(
+        await screen.findByRole('button', { name: /Open Command Palette/ }),
+      );
+      fireEvent.click(await screen.findByRole('option', { name: command }));
+
+      // Wait for the snippets page, whose search input focuses itself on mount
+      expect(await screen.findByText('hello world')).toBeInTheDocument();
+      expect(screen.getByLabelText('Enter key')).toHaveFocus();
+    },
+  );
+
   it('fills the value field with the existing value when an update key matches', async () => {
     Element.prototype.scrollIntoView = jest.fn();
     renderApp(['/']);

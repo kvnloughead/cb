@@ -123,6 +123,9 @@ async function main() {
     return result.result.value;
   }
   await send('Runtime.enable');
+  // Chromium drops dispatched key events (but not insertText) while the window
+  // is hidden or covered. This keeps the page visible and focused regardless.
+  await send('Emulation.setFocusEmulationEnabled', { enabled: true });
 
   await waitFor(
     () =>
@@ -152,12 +155,32 @@ async function smokeDeleteSnippet({ evaluate, send }) {
   const key = 'smoke-delete-snippet';
   const keptKey = 'smoke-kept-snippet';
 
+  // The preload bridge exists before the app renders. Seed and reload only
+  // after the first load, as reloading during it would abort loadURL.
+  await waitFor(
+    () =>
+      evaluate(
+        'document.readyState === "complete" && !!document.querySelector("nav a")',
+      ),
+    'initial render',
+  );
   await evaluate(`Promise.all([
     window.electron.snippetsStoreClient.set(${JSON.stringify(key)}, 'doomed'),
     window.electron.snippetsStoreClient.set(${JSON.stringify(keptKey)}, 'kept'),
   ])`);
   // Reload so the renderer's snippets context picks up the seeded data.
-  await evaluate('location.reload()');
+  // Mark the old document and wait for a rendered one without the mark. The
+  // reload is deferred, as navigating can abort the evaluate that started it.
+  await evaluate(
+    'window.smokeStaleDocument = true; setTimeout(() => location.reload()); true',
+  );
+  await waitFor(
+    () =>
+      evaluate(
+        '!window.smokeStaleDocument && !!document.querySelector("nav a")',
+      ).catch(() => false), // evaluate can fail while documents are swapped
+    'reloaded renderer',
+  );
 
   const click = (selector, text) =>
     evaluate(`(() => {
@@ -192,15 +215,15 @@ async function smokeDeleteSnippet({ evaluate, send }) {
     () => click('[cmdk-item]', 'Delete snippet'),
     'Delete snippet command',
   );
+  // The route change can commit after the modal opens, so wait for the page,
+  // and a tick for its mount effects. Don't focus the input here: the app must.
   await waitFor(
     () =>
-      evaluate(`(() => {
-        const input = document.querySelector('.snippet-modal.open #key-input');
-        if (!input) return false;
-        input.focus();
-        return document.activeElement === input;
-      })()`),
-    'snippet modal key input',
+      evaluate(`new Promise((resolve) => setTimeout(() => resolve(
+        document.querySelector('h1')?.textContent === 'Snippets' &&
+          !!document.activeElement?.matches('.snippet-modal.open #key-input'),
+      )))`),
+    'focused key input on snippets page',
   );
   assert.equal(
     await evaluate('document.querySelector("#value-input") === null'),
@@ -209,13 +232,23 @@ async function smokeDeleteSnippet({ evaluate, send }) {
   );
 
   // Both seeded keys share the 'smoke-' prefix.
+  const waitForKeyValue = (value, description) =>
+    waitFor(
+      () =>
+        evaluate(
+          `document.querySelector('#key-input')?.value === ${JSON.stringify(value)}`,
+        ),
+      description,
+    );
   await send('Input.insertText', { text: 'smoke-' });
+  await waitForKeyValue('smoke-', 'typed key prefix');
   await waitFor(async () => {
     const keys = await listedKeys();
     return keys.length === 2 && keys.every((k) => k.startsWith('smoke-'));
   }, 'snippets list filtered to typed prefix');
 
   await send('Input.insertText', { text: 'd' });
+  await waitForKeyValue('smoke-d', 'typed partial key');
   for (const type of ['keyDown', 'keyUp']) {
     await send('Input.dispatchKeyEvent', {
       type,
@@ -224,13 +257,7 @@ async function smokeDeleteSnippet({ evaluate, send }) {
       windowsVirtualKeyCode: 9,
     });
   }
-  await waitFor(
-    () =>
-      evaluate(
-        `document.querySelector('#key-input')?.value === ${JSON.stringify(key)}`,
-      ),
-    'Tab-completed snippet key',
-  );
+  await waitForKeyValue(key, 'Tab-completed snippet key');
   assert.equal(
     await evaluate(
       'document.activeElement === document.querySelector("#key-input")',

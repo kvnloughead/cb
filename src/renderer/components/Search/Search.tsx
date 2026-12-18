@@ -1,4 +1,5 @@
 import { KeyboardEvent, ChangeEvent, useState, useRef, useEffect } from 'react';
+import { useSnippetModal } from '../../contexts/SnippetModalContext';
 import useShortcut from '../../hooks/useShortcut';
 import './Search.css';
 
@@ -10,6 +11,10 @@ type SearchPropTypes = {
 export default function Search({ placeholder, onChange }: SearchPropTypes) {
   const [value, setValue] = useState<string>('');
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const { state: modalState } = useSnippetModal();
+  // Route changes are transitions, so this can mount after the snippet modal
+  // has opened. It mustn't take focus from the modal.
+  const focusOnMount = useRef(modalState.mode === 'closed');
 
   function unfocus(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key === 'Escape' && e.target instanceof HTMLElement) {
@@ -18,7 +23,7 @@ export default function Search({ placeholder, onChange }: SearchPropTypes) {
   }
 
   useEffect(() => {
-    searchInputRef?.current?.focus();
+    if (focusOnMount.current) searchInputRef.current?.focus();
   }, []);
 
   function handleChange(e: ChangeEvent<HTMLInputElement>) {

@@ -2,6 +2,7 @@ import {
   ChangeEvent,
   KeyboardEvent,
   SubmitEvent,
+  useEffect,
   useState,
   useRef,
 } from 'react';
@@ -279,6 +280,10 @@ export default function SnippetModal() {
     setError('');
     close();
   }
+
+  useEffect(() => {
+    if (state.mode !== 'closed') keyInputRef.current?.focus();
+  }, [state.mode]);
 
   useEscapeKey(() => {
     close();
