@@ -78,7 +78,8 @@ function launchApp(executable, debugPort) {
     `--remote-debugging-port=${debugPort}`,
     '--remote-debugging-address=127.0.0.1',
   ];
-  if (linux) args.push('--no-sandbox');
+  if (linux)
+    args.push('--no-sandbox', '--disable-gpu', '--disable-software-rasterizer');
 
   const child = spawn(executable, args, {
     cwd: root,

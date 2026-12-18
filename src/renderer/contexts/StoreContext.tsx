@@ -17,6 +17,7 @@ import {
 interface GenericContextType<T extends Record<string, any>> {
   data: T;
   update: <K extends keyof T>(key: K, value: T[K]) => Promise<void>;
+  remove: (key: keyof T) => Promise<void>;
 }
 
 /**
@@ -24,9 +25,13 @@ interface GenericContextType<T extends Record<string, any>> {
  * and Hook for any Electron-backed store.
  *
  * The Provider loads the store on mount and renders a loading message until
- * it resolves. The hook exposes `data` and `update(key, value)`. `update`
- * applies the change to state immediately, then persists it; if persisting
- * fails, it rolls the key back to its previous value and rejects.
+ * it resolves. The hook exposes `data`, `update(key, value)` and
+ * `remove(key)`. Both mutators apply the change to state immediately, then
+ * persist it; if persisting fails, they roll the key back to its previous
+ * value and reject.
+ *
+ * `remove` is intended for stores with dynamic keys (e.g. snippets). Removing
+ * a key from a store with required keys leaves it missing from `data`.
  *
  * @template T - The schema definition object shape of the specific store contents.
  * @param client - The store client from window.electron, or a function that
@@ -95,12 +100,33 @@ export function createStoreContext<T extends Record<string, any>>(
       [],
     );
 
+    const remove = useCallback(async (key: keyof T) => {
+      const hadKey = key in currentDataRef.current;
+      const previous = currentDataRef.current[key];
+      setData((prev) => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+      try {
+        await getClient().delete(key);
+      } catch (error) {
+        // Restore unless the key has been re-added in the meantime
+        if (hadKey) {
+          setData((prev) =>
+            key in prev ? prev : { ...prev, [key]: previous },
+          );
+        }
+        throw error;
+      }
+    }, []);
+
     if (loading) {
       return <div>Loading {displayName}...</div>;
     }
 
     return (
-      <StoreContext.Provider value={{ data, update }}>
+      <StoreContext.Provider value={{ data, update, remove }}>
         {children}
       </StoreContext.Provider>
     );

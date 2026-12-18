@@ -2,6 +2,7 @@ import { useCallback, useRef, useState, useContext } from 'react';
 
 import { useSnippets } from '../../contexts/StoreContext';
 import ClipHistoryContext from '../../contexts/ClipHistoryContext';
+import { useSnippetModal } from '../../contexts/SnippetModalContext';
 import useShortcut from '../../hooks/useShortcut';
 import Pagination from '../Pagination/Pagination';
 import { Snippets, Entries } from '../../../shared/config';
@@ -14,8 +15,15 @@ export default function SnippetsList() {
   const [itemsPerPage, setItemsPerPage] = useState(20);
   const currentItemsRef = useRef<Entries<Snippets>>([]);
 
-  const filteredEntries = Object.entries(snippetsStore.data).filter(
-    ([k, v]) => k.includes(filterQuery) || v.includes(filterQuery),
+  const { state: modalState, keyDraft } = useSnippetModal();
+  // While a key is being typed in the snippet modal, preview the snippets
+  // whose keys start with it instead of applying the search filter.
+  const previewingKey = modalState.mode !== 'closed' && keyDraft !== '';
+
+  const filteredEntries = Object.entries(snippetsStore.data).filter(([k, v]) =>
+    previewingKey
+      ? k.startsWith(keyDraft)
+      : k.includes(filterQuery) || v.includes(filterQuery),
   );
   const setCurrentItems = useCallback((items: Entries<Snippets>) => {
     currentItemsRef.current = items;
@@ -62,7 +70,10 @@ export default function SnippetsList() {
     >
       {(currentItems) =>
         currentItems.map(([k, v], i) => (
-          <li key={k}>
+          <li
+            key={k}
+            className={previewingKey && k === keyDraft ? 'exact-match' : ''}
+          >
             <p className="truncate-line key">{k}</p>
             <p className="truncate-line value">{v}</p>
             {i + 1 < 10 && (

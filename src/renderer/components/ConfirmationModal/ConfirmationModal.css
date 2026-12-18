@@ -1,0 +1,25 @@
+.confirmation-modal {
+  position: absolute;
+  bottom: 0;
+  max-width: 30%;
+  width: 100%;
+  margin: 20dvh auto 0;
+  padding: 12px 20px;
+  border-radius: 10px;
+  font-family: var(--primary-font-family);
+  color: var(--main-text-color-invariant);
+  border: none;
+
+  .controls {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+    justify-content: flex-end;
+  }
+
+  button {
+    font-family: inherit;
+    color: var(--main-text-color-invariant);
+    padding: 2px 3px;
+  }
+}

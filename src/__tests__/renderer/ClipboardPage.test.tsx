@@ -1,11 +1,10 @@
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { ShortcutProvider } from '../../renderer/contexts/ShortcutContext';
-import { ConfigProvider } from '../../renderer/contexts/StoreContext';
 import ClipHistoryPage from '../../renderer/pages/ClipHistoryPage';
 import MainLayout from '../../renderer/components/MainLayout/MainLayout';
 import Header from '../../renderer/components/Header/Header';
+import AppProviders from '../../renderer/components/AppProviders/AppProviders';
 
 const clips: Clip[] = [
   { id: 1, content: 'first test clip' },
@@ -17,19 +16,21 @@ for (let i = 4; i <= 10; i++) {
 }
 
 const invoke = jest.fn();
+const snippetsStoreClient = {
+  getAll: jest.fn().mockResolvedValue({}),
+  set: jest.fn(),
+};
 let consoleError: jest.SpyInstance;
 
 function renderClipboardPage() {
   return render(
     <MemoryRouter initialEntries={['/clipboard-history']}>
-      <ConfigProvider>
-        <ShortcutProvider>
-          <MainLayout
-            header={<Header title="History" />}
-            main={<ClipHistoryPage />}
-          />
-        </ShortcutProvider>
-      </ConfigProvider>
+      <AppProviders>
+        <MainLayout
+          header={<Header title="History" />}
+          main={<ClipHistoryPage />}
+        />
+      </AppProviders>
     </MemoryRouter>,
   );
 }
@@ -48,6 +49,7 @@ describe('ClipHistoryPage', () => {
           getAll: jest.fn().mockResolvedValue(undefined),
           set: jest.fn(),
         },
+        snippetsStoreClient,
         ipcRenderer: {
           invoke,
           sendMessage: jest.fn(),
@@ -183,15 +185,15 @@ describe('ClipHistoryPage', () => {
   it('only shows the keyboard shortcut for the first 9 items', async () => {
     renderClipboardPage();
 
-    const isMac = process.platform === 'darwin';
-    await screen.findByText(`${isMac ? '⌘' : '^'} 1`);
+    const isMac = window.electron.platform === 'darwin';
+    await screen.findByText(`${isMac ? '⌘' : '⌃'} 1`);
 
     for (let i = 1; i <= 9; i++) {
-      expect(screen.getByText(`${isMac ? '⌘' : '^'} ${i}`)).toBeInTheDocument();
+      expect(screen.getByText(`${isMac ? '⌘' : '⌃'} ${i}`)).toBeInTheDocument();
     }
 
     expect(
-      screen.queryByText(`${isMac ? '⌘' : '^'} 10`),
+      screen.queryByText(`${isMac ? '⌘' : '⌃'} 10`),
     ).not.toBeInTheDocument();
   });
 });

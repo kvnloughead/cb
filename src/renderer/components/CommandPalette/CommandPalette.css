@@ -1,5 +1,6 @@
 .command-palette {
   width: 100%;
+  position: relative;
 }
 
 .command-palette-trigger {
