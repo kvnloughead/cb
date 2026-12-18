@@ -48,6 +48,11 @@ child.on('error', (error) => {
   output += error.stack;
   exited = true;
 });
+// On Windows the child is a cmd.exe wrapper, so its 'exit' says nothing about
+// Electron. 'close' also waits for descendants that inherited its output pipes.
+const closed = new Promise((resolve) => {
+  child.on('close', () => resolve(true));
+});
 
 async function waitFor(check, description) {
   const deadline = Date.now() + 120_000;
@@ -298,6 +303,18 @@ main()
     socket?.close();
     if (windows) {
       spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F']);
+      // taskkill can return before the processes have released the profile.
+      const didClose = await Promise.race([
+        closed,
+        delay(10_000, false, { ref: false }),
+      ]);
+      if (!didClose) {
+        console.warn('Timed out waiting for Electron processes to close.');
+        // Don't let a surviving process's pipes keep this script alive.
+        child.stdout.destroy();
+        child.stderr.destroy();
+        child.unref();
+      }
     } else if (child.pid) {
       for (const signal of ['SIGTERM', 'SIGKILL']) {
         try {
@@ -308,7 +325,13 @@ main()
         if (signal === 'SIGTERM') await delay(1000);
       }
     }
-    fs.rmSync(userDataPath, { recursive: true, force: true });
+    // Windows can hold file locks briefly after a process is gone.
+    await fs.promises.rm(userDataPath, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 200,
+    });
   })
   .catch((error) => {
     console.error(error);
